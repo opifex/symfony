@@ -1,5 +1,8 @@
 framework:
   messenger:
+    serializer:
+      symfony_serializer:
+        service: serializer.messages
     default_bus: default.bus
     failure_transport: failed
     buses:
