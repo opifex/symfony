@@ -102,6 +102,8 @@ final class StatementUseSniff implements Sniff
     private function getImportAliases(File $phpcsFile, int $start, int $end): array
     {
         $tokens = $phpcsFile->getTokens();
+        $first = $phpcsFile->findNext(types: Tokens::EMPTY_TOKENS, start: $start + 1, end: $end, exclude: true);
+        $defaultKind = strtolower($tokens[$first]['content']);
         $group = $phpcsFile->findNext(types: T_OPEN_USE_GROUP, start: $start + 1, end: $end);
         $cursor = $group !== false ? $group : $start;
         $aliases = [];
@@ -119,7 +121,23 @@ final class StatementUseSniff implements Sniff
             if ($last !== false) {
                 $name = $tokens[$last]['content'];
                 $alias = ltrim(string: strrchr($name, needle: '\\') ?: $name, characters: '\\');
-                $aliases[strtolower($alias)] = $last;
+                $firstMember = $phpcsFile->findNext(
+                    types: Tokens::EMPTY_TOKENS,
+                    start: $cursor + 1,
+                    end: $last + 1,
+                    exclude: true,
+                );
+                $memberKind = strtolower($tokens[$firstMember]['content']);
+                $kind = in_array($memberKind, haystack: ['function', 'const'], strict: true)
+                    ? $memberKind
+                    : $defaultKind;
+                $prefix = match ($kind) {
+                    'function' => 'function:',
+                    'const' => 'const:',
+                    default => 'class:',
+                };
+                $key = $kind === 'const' ? $alias : strtolower($alias);
+                $aliases[$prefix . $key] = $last;
             }
 
             if ($tokens[$separator]['code'] !== T_COMMA) {
@@ -165,11 +183,35 @@ final class StatementUseSniff implements Sniff
             $content = (string) strtok($tokens[$pointer]['content'], token: '$');
             $name = str_replace(search: ['(', ')', '[', ']', ' '], replace: '', subject: $content);
 
-            foreach (preg_split(pattern: '/[|&,<>]/', subject: $name) as $type) {
+            $isDoc = in_array(
+                needle: $tokens[$pointer]['code'],
+                haystack: [T_DOC_COMMENT_STRING, T_DOC_COMMENT_WHITESPACE],
+                strict: true,
+            );
+            $next = $phpcsFile->findNext(types: Tokens::EMPTY_TOKENS, start: $pointer + 1, exclude: true);
+            $isFunctionCall = !$isDoc
+                && ($tokens[$next]['code'] ?? null) === T_OPEN_PARENTHESIS
+                && $tokens[$previous]['code'] !== T_NEW
+                && !isset($tokens[$pointer]['attribute_opener']);
+
+            foreach (preg_split(pattern: '/[|&,<>{}:]/', subject: $name) as $type) {
                 $type = ltrim($type, characters: '?');
                 $alias = strstr($type, needle: '\\', before_needle: true);
 
-                unset($aliases[strtolower(string: $alias !== false ? $alias : $type)]);
+                $name = $alias !== false ? $alias : $type;
+                $normalized = strtolower($name);
+
+                if ($isFunctionCall && $alias === false) {
+                    unset($aliases['function:' . $normalized]);
+
+                    continue;
+                }
+
+                unset($aliases['class:' . $normalized]);
+
+                if (!$isDoc && $alias === false && ($tokens[$next]['code'] ?? null) !== T_DOUBLE_COLON) {
+                    unset($aliases['const:' . $name]);
+                }
             }
         }
 

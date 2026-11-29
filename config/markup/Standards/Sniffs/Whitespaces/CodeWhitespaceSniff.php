@@ -38,7 +38,7 @@ final class CodeWhitespaceSniff implements Sniff
 
         if (
             $currentToken['column'] === 1
-            || str_ends_with($currentToken['content'], $phpcsFile->eolChar)
+            || strpbrk($currentToken['content'], characters: "\r\n") !== false
             || $nextCode === null
             || $previousCode === T_COMMENT
         ) {

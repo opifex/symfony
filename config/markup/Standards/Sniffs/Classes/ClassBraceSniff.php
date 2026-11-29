@@ -69,10 +69,9 @@ final class ClassBraceSniff implements Sniff
             $closerLineStart--;
         }
 
-        $isClosingLineNonEmptyInlineHtml = $tokens[$closerLineStart]['code'] === T_INLINE_HTML
-            && trim($tokens[$closerLineStart]['content']) !== '';
+        $isClosingLineInlineHtml = $tokens[$closerLineStart]['code'] === T_INLINE_HTML;
         $hasContentBeforeClosingBrace = $tokens[$lastContent]['line'] === $tokens[$scopeCloser]['line']
-            || $isClosingLineNonEmptyInlineHtml;
+            || $isClosingLineInlineHtml;
 
         if ($hasContentBeforeClosingBrace) {
             $fix = $phpcsFile->addFixableError(

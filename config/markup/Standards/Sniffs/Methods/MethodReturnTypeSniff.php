@@ -11,6 +11,26 @@ use PHP_CodeSniffer\Util\Tokens;
 
 final class MethodReturnTypeSniff implements Sniff
 {
+    private const array MAGIC_METHODS = [
+        '__construct',
+        '__destruct',
+        '__call',
+        '__callstatic',
+        '__get',
+        '__set',
+        '__isset',
+        '__unset',
+        '__serialize',
+        '__unserialize',
+        '__sleep',
+        '__wakeup',
+        '__tostring',
+        '__invoke',
+        '__set_state',
+        '__clone',
+        '__debuginfo',
+    ];
+
     #[Override]
     public function process(File $phpcsFile, mixed $stackPtr): void
     {
@@ -22,10 +42,7 @@ final class MethodReturnTypeSniff implements Sniff
 
         $methodName = $this->getMethodName($phpcsFile, $stackPtr);
 
-        if (
-            str_starts_with($methodName, needle: '__')
-            && !$this->hasReturnValue($phpcsFile, $stackPtr)
-        ) {
+        if ($this->isMagicMethod($phpcsFile, $stackPtr, $methodName) && !$this->hasReturnValue($phpcsFile, $stackPtr)) {
             return;
         }
 
@@ -43,6 +60,16 @@ final class MethodReturnTypeSniff implements Sniff
         return [T_FUNCTION, T_FN, T_CLOSURE];
     }
 
+    private function isMagicMethod(File $phpcsFile, int $stackPtr, string $methodName): bool
+    {
+        $conditions = $phpcsFile->getTokens()[$stackPtr]['conditions'];
+        $scopeKey = array_key_last($conditions);
+
+        return $scopeKey !== null
+            && isset(Tokens::OO_SCOPE_TOKENS[$conditions[$scopeKey]])
+            && in_array(needle: strtolower($methodName), haystack: self::MAGIC_METHODS, strict: true);
+    }
+
     private function hasReturnValue(File $phpcsFile, int $stackPtr): bool
     {
         $tokens = $phpcsFile->getTokens();
@@ -51,17 +78,29 @@ final class MethodReturnTypeSniff implements Sniff
             return false;
         }
 
-        $returnPtr = $tokens[$stackPtr]['scope_opener'];
+        $tokenPtr = $tokens[$stackPtr]['scope_opener'];
         $closer = $tokens[$stackPtr]['scope_closer'];
+        $types = [T_RETURN, T_YIELD, T_YIELD_FROM, T_FN];
 
-        while ($returnPtr = $phpcsFile->findNext(types: T_RETURN, start: $returnPtr + 1, end: $closer)) {
-            $functionScopes = array_intersect($tokens[$returnPtr]['conditions'], [T_FUNCTION, T_CLOSURE]);
+        while ($tokenPtr = $phpcsFile->findNext($types, start: $tokenPtr + 1, end: $closer)) {
+            if ($tokens[$tokenPtr]['code'] === T_FN) {
+                // PHPCS omits arrow functions from the conditions of their expression tokens.
+                $tokenPtr = $tokens[$tokenPtr]['scope_closer'] ?? $tokenPtr;
+
+                continue;
+            }
+
+            $functionScopes = array_intersect($tokens[$tokenPtr]['conditions'], [T_FUNCTION, T_CLOSURE]);
 
             if (array_key_last($functionScopes) !== $stackPtr) {
                 continue;
             }
 
-            $next = $phpcsFile->findNext(types: Tokens::EMPTY_TOKENS, start: $returnPtr + 1, exclude: true);
+            if ($tokens[$tokenPtr]['code'] !== T_RETURN) {
+                return true;
+            }
+
+            $next = $phpcsFile->findNext(types: Tokens::EMPTY_TOKENS, start: $tokenPtr + 1, exclude: true);
 
             if (!in_array($tokens[$next]['code'], haystack: [T_SEMICOLON, T_CLOSE_TAG], strict: true)) {
                 return true;

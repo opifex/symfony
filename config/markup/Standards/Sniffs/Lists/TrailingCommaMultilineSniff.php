@@ -21,8 +21,6 @@ final class TrailingCommaMultilineSniff implements Sniff
         T_STATIC,
         T_CONSTANT_ENCAPSED_STRING,
         T_DOUBLE_QUOTED_STRING,
-        T_CLOSE_PARENTHESIS,
-        T_CLOSE_CURLY_BRACKET,
         T_CLOSE_SQUARE_BRACKET,
         T_CLOSE_SHORT_ARRAY,
     ];
@@ -56,10 +54,7 @@ final class TrailingCommaMultilineSniff implements Sniff
                     exclude: true,
                 );
 
-                if (
-                    $previous === false
-                    || !in_array($tokens[$previous]['code'], haystack: self::CALLABLE_TOKENS, strict: true)
-                ) {
+                if ($previous === false || !$this->canEndCallable($phpcsFile, $tokens, $previous)) {
                     return;
                 }
             }
@@ -99,5 +94,36 @@ final class TrailingCommaMultilineSniff implements Sniff
     public function register(): array
     {
         return [T_CLOSE_SHORT_ARRAY, T_MATCH, T_CLOSE_PARENTHESIS];
+    }
+
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function canEndCallable(File $phpcsFile, array $tokens, int $pointer): bool
+    {
+        $token = $tokens[$pointer];
+
+        if ($token['code'] === T_CLOSE_CURLY_BRACKET) {
+            if (isset($token['scope_condition'])) {
+                return $tokens[$token['scope_condition']]['code'] === T_ANON_CLASS;
+            }
+
+            $prefix = $phpcsFile->findPrevious(
+                types: Tokens::EMPTY_TOKENS,
+                start: $token['bracket_opener'] - 1,
+                exclude: true,
+            );
+
+            return in_array(
+                needle: $tokens[$prefix]['code'] ?? null,
+                haystack: [T_DOLLAR, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON],
+                strict: true,
+            );
+        }
+
+        $owner = $token['parenthesis_owner'] ?? null;
+
+        return match ($token['code']) {
+            T_CLOSE_PARENTHESIS => $owner === null || !isset(Tokens::SCOPE_OPENERS[$tokens[$owner]['code']]),
+            default => in_array($token['code'], haystack: self::CALLABLE_TOKENS, strict: true),
+        };
     }
 }

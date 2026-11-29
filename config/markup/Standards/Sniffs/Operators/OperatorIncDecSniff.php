@@ -17,6 +17,7 @@ final class OperatorIncDecSniff implements Sniff
         T_SELF => T_SELF,
         T_PARENT => T_PARENT,
         T_STATIC => T_STATIC,
+        T_OPEN_PARENTHESIS => T_OPEN_PARENTHESIS,
     ];
 
     #[Override]
