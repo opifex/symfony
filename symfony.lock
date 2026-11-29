@@ -384,9 +384,6 @@
     "symfony/polyfill-mbstring": {
         "version": "v1.23.1"
     },
-    "symfony/polyfill-uuid": {
-        "version": "v1.23.0"
-    },
     "symfony/property-access": {
         "version": "v6.0.0"
     },

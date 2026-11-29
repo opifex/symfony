@@ -22,6 +22,7 @@ security:
     authorization:
       stateless: true
       pattern: ^/api
+      entry_point: App\Infrastructure\Security\EntryPoint\AuthenticationEntryPoint
       access_token:
         token_handler: App\Infrastructure\Security\AccessToken\JwtAccessTokenHandler
   access_control:

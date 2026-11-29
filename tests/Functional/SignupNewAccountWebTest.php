@@ -11,13 +11,11 @@ use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\DatabaseEntityManagerTrait;
 use Tests\Support\Fixture\AccountActivatedAdminFixture;
 use Tests\Support\HttpClientRequestsTrait;
-use Tests\Support\MessengerTransportTrait;
 
 final class SignupNewAccountWebTest extends WebTestCase
 {
     use DatabaseEntityManagerTrait;
     use HttpClientRequestsTrait;
-    use MessengerTransportTrait;
 
     #[Override]
     protected function setUp(): void
@@ -27,14 +25,13 @@ final class SignupNewAccountWebTest extends WebTestCase
 
     public function testSignupWithValidEmailSendsConfirmation(): void
     {
-        self::purgeMessengerTransport(name: 'domain_events');
         self::sendPostRequest(url: '/api/v1/auth/signup', params: [
             'email' => 'user@example.com',
             'password' => 'password4#account',
             'locale' => LocaleCode::EnUs->toString(),
         ]);
         self::assertResponseStatusCodeSame(expectedCode: Response::HTTP_NO_CONTENT);
-        self::consumeMessengerTransport(name: 'domain_events');
+        self::consumeQueuedMessages(transport: 'domain_events');
         self::assertEmailCount(count: 1);
         $message = self::getMailerMessage();
         self::assertNotNull($message);

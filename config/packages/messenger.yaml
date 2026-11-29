@@ -86,3 +86,9 @@ framework:
       App\Domain\Foundation\Event\EventInterface: domain_events
       Symfony\Component\Mailer\Messenger\SendEmailMessage: notifier_emails
       Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage: webhook_events
+
+when@test:
+  framework:
+    messenger:
+      transports:
+        domain_events: 'in-memory://'

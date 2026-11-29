@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use App\Domain\Account\Event\AccountRegisteredEvent;
 use App\Domain\Foundation\Enum\LocaleCode;
 use Override;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -12,13 +13,11 @@ use Tests\Support\DatabaseEntityManagerTrait;
 use Tests\Support\Fixture\AccountActivatedAdminFixture;
 use Tests\Support\Fixture\AccountActivatedJamesFixture;
 use Tests\Support\HttpClientRequestsTrait;
-use Tests\Support\MessengerTransportTrait;
 
 final class CreateNewAccountWebTest extends WebTestCase
 {
     use DatabaseEntityManagerTrait;
     use HttpClientRequestsTrait;
-    use MessengerTransportTrait;
 
     #[Override]
     protected function setUp(): void
@@ -39,10 +38,9 @@ final class CreateNewAccountWebTest extends WebTestCase
         self::assertResponseSchema();
     }
 
-    public function testAdminCreatesAccountQueuesDomainEventInOutbox(): void
+    public function testAdminCreatesAccountQueuesDomainEvent(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        $messageCount = self::countMessengerTransportMessages(name: 'domain_events');
 
         self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
         self::sendPostRequest(url: '/api/v1/account', params: [
@@ -52,9 +50,10 @@ final class CreateNewAccountWebTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(expectedCode: Response::HTTP_CREATED);
-        self::assertSame(
-            expected: $messageCount + 1,
-            actual: self::countMessengerTransportMessages(name: 'domain_events'),
+        self::assertQueuedMessageCount(
+            count: 1,
+            transport: 'domain_events',
+            messageClass: AccountRegisteredEvent::class,
         );
     }
 
