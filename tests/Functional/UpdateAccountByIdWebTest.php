@@ -28,7 +28,7 @@ final class UpdateAccountByIdWebTest extends WebTestCase
     public function testAdminUpdatesAccount(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         $accountAdmin = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'admin@example.com',
         ]);
@@ -51,7 +51,7 @@ final class UpdateAccountByIdWebTest extends WebTestCase
     public function testUpdateAccountReturnsForbiddenWithoutAdminRole(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class, AccountActivatedJamesFixture::class]);
-        self::sendAuthorizationRequest(email: 'james@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'james@example.com');
         $accountAdmin = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'admin@example.com',
         ]);
@@ -68,7 +68,7 @@ final class UpdateAccountByIdWebTest extends WebTestCase
     public function testUpdateAccountWithExistingEmailReturnsConflict(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class, AccountActivatedJamesFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         $accountAdmin = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'admin@example.com',
         ]);
@@ -85,7 +85,7 @@ final class UpdateAccountByIdWebTest extends WebTestCase
     public function testUpdateNonexistentAccountReturnsNotFound(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         self::sendPatchRequest(url: '/api/v1/account/019661f3-78c3-7a26-9ccf-361042fa4f67', params: [
             'email' => 'user@example.com',
         ]);

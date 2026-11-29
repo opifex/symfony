@@ -29,7 +29,7 @@ final class BlockAccountByIdWebTest extends WebTestCase
     public function testAdminBlocksActivatedAccount(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class, AccountActivatedJamesFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         $accountJames = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'james@example.com',
         ]);
@@ -41,7 +41,7 @@ final class BlockAccountByIdWebTest extends WebTestCase
     public function testBlockNonexistentAccountReturnsNotFound(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         self::sendPostRequest(url: '/api/v1/account/00000000-0000-6000-8000-000000000000/block');
         self::assertResponseStatusCodeSame(expectedCode: Response::HTTP_NOT_FOUND);
         self::assertErrorResponseSchema();
@@ -50,7 +50,7 @@ final class BlockAccountByIdWebTest extends WebTestCase
     public function testBlockAlreadyBlockedAccountReturnsUnprocessableEntity(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class, AccountBlockedHenryFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         $accountHenry = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'henry@example.com',
         ]);
@@ -63,7 +63,7 @@ final class BlockAccountByIdWebTest extends WebTestCase
     public function testBlockAccountReturnsForbiddenWithoutAdminRole(): void
     {
         self::loadFixtures([AccountActivatedEmmaFixture::class, AccountActivatedJamesFixture::class]);
-        self::sendAuthorizationRequest(email: 'james@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'james@example.com');
         $accountEmma = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'emma@example.com',
         ]);

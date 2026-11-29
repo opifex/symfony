@@ -7,7 +7,9 @@ namespace Tests\Support;
 use Nelmio\ApiDocBundle\ApiDocGenerator;
 use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Validator;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Security\Core\User\InMemoryUser;
 
 trait HttpClientRequestsTrait
 {
@@ -41,6 +43,13 @@ trait HttpClientRequestsTrait
                 schemaName: 'ErrorResponse',
             ),
         );
+    }
+
+    public static function authorizeAccountByEmail(string $email): void
+    {
+        /** @var KernelBrowser $client */
+        $client = self::getClient();
+        $client->loginUser(new InMemoryUser(username: $email, password: null), firewallContext: 'authorization');
     }
 
     public static function sendAuthorizationRequest(string $email, string $password): void

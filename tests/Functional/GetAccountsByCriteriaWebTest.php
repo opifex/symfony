@@ -27,7 +27,7 @@ final class GetAccountsByCriteriaWebTest extends WebTestCase
     public function testAdminGetsAccountsByCriteria(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         self::sendGetRequest(url: '/api/v1/account', params: [
             'email' => 'admin@example.com',
             'status' => AccountStatus::Activated->toString(),
@@ -36,10 +36,25 @@ final class GetAccountsByCriteriaWebTest extends WebTestCase
         self::assertResponseSchema();
     }
 
+    public function testStatelessLoginPersistsAcrossRequestsWithoutAuthorizationHeader(): void
+    {
+        self::loadFixtures([AccountActivatedAdminFixture::class]);
+        self::authorizeAccountByEmail(email: 'admin@example.com');
+        self::sendGetRequest(url: '/api/v1/account');
+        self::assertResponseStatusCodeSame(expectedCode: Response::HTTP_OK);
+        self::assertFalse(self::getClient()->getRequest()->headers->has(key: 'Authorization'));
+
+        self::sendGetRequest(url: '/api/v1/auth/me');
+        self::assertResponseStatusCodeSame(expectedCode: Response::HTTP_OK);
+        self::assertFalse(self::getClient()->getRequest()->headers->has(key: 'Authorization'));
+        $response = json_decode(self::getClient()->getResponse()->getContent(), associative: true);
+        self::assertSame(expected: 'admin@example.com', actual: $response['email']);
+    }
+
     public function testGetAccountsByCriteriaReturnsForbiddenWithoutAdminRole(): void
     {
         self::loadFixtures([AccountActivatedJamesFixture::class]);
-        self::sendAuthorizationRequest(email: 'james@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'james@example.com');
         self::sendGetRequest(url: '/api/v1/account', params: [
             'email' => 'admin@example.com',
             'status' => AccountStatus::Activated->toString(),

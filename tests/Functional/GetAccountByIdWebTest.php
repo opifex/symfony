@@ -27,7 +27,7 @@ final class GetAccountByIdWebTest extends WebTestCase
     public function testAdminGetsExistingAccount(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         $accountAdmin = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'admin@example.com',
         ]);
@@ -40,7 +40,7 @@ final class GetAccountByIdWebTest extends WebTestCase
     public function testGetNonexistentAccountReturnsNotFound(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         self::sendGetRequest(url: '/api/v1/account/00000000-0000-6000-8000-000000000000');
         self::assertResponseStatusCodeSame(expectedCode: Response::HTTP_NOT_FOUND);
         self::assertErrorResponseSchema();
@@ -49,7 +49,7 @@ final class GetAccountByIdWebTest extends WebTestCase
     public function testGetAccountReturnsForbiddenWithoutAdminRole(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class, AccountActivatedJamesFixture::class]);
-        self::sendAuthorizationRequest(email: 'james@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'james@example.com');
         $accountAdmin = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'admin@example.com',
         ]);

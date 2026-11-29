@@ -28,7 +28,7 @@ final class DeleteAccountByIdWebTest extends WebTestCase
     public function testAdminDeletesAccount(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class, AccountActivatedJamesFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         $accountJames = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'james@example.com',
         ]);
@@ -40,7 +40,7 @@ final class DeleteAccountByIdWebTest extends WebTestCase
     public function testDeleteNonexistentAccountReturnsNotFound(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         self::sendDeleteRequest(url: '/api/v1/account/00000000-0000-6000-8000-000000000000');
         self::assertResponseStatusCodeSame(expectedCode: Response::HTTP_NOT_FOUND);
         self::assertErrorResponseSchema();
@@ -49,7 +49,7 @@ final class DeleteAccountByIdWebTest extends WebTestCase
     public function testDeleteAccountReturnsForbiddenWithoutAdminRole(): void
     {
         self::loadFixtures([AccountActivatedEmmaFixture::class, AccountActivatedJamesFixture::class]);
-        self::sendAuthorizationRequest(email: 'emma@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'emma@example.com');
         $accountJames = self::getDatabaseEntity(entity: AccountEntity::class, criteria: [
             'email' => 'james@example.com',
         ]);

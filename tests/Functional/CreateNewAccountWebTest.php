@@ -28,7 +28,7 @@ final class CreateNewAccountWebTest extends WebTestCase
     public function testAdminCreatesAccount(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         self::sendPostRequest(url: '/api/v1/account', params: [
             'email' => 'created@example.com',
             'password' => 'password4#account',
@@ -42,7 +42,7 @@ final class CreateNewAccountWebTest extends WebTestCase
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
 
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         self::sendPostRequest(url: '/api/v1/account', params: [
             'email' => 'created@example.com',
             'password' => 'password4#account',
@@ -60,7 +60,7 @@ final class CreateNewAccountWebTest extends WebTestCase
     public function testCreateAccountWithExistingEmailReturnsConflict(): void
     {
         self::loadFixtures([AccountActivatedAdminFixture::class]);
-        self::sendAuthorizationRequest(email: 'admin@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'admin@example.com');
         self::sendPostRequest(url: '/api/v1/account', params: [
             'email' => 'admin@example.com',
             'password' => 'password4#account',
@@ -73,7 +73,7 @@ final class CreateNewAccountWebTest extends WebTestCase
     public function testCreateAccountReturnsForbiddenWithoutAdminRole(): void
     {
         self::loadFixtures([AccountActivatedJamesFixture::class]);
-        self::sendAuthorizationRequest(email: 'james@example.com', password: 'password4#account');
+        self::authorizeAccountByEmail(email: 'james@example.com');
         self::sendPostRequest(url: '/api/v1/account', params: [
             'email' => 'created@example.com',
             'password' => 'password4#account',
