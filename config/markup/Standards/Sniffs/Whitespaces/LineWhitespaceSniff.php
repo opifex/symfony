@@ -11,33 +11,40 @@ use PHP_CodeSniffer\Sniffs\Sniff;
 final class LineWhitespaceSniff implements Sniff
 {
     #[Override]
-    public function process(File $phpcsFile, mixed $stackPtr): void
+    public function process(File $phpcsFile, mixed $stackPtr): int
     {
-        $emptyLineCount = 0;
-        $lineNumbersList = [];
+        $allowedBlankLines = 1;
+        $eol = $phpcsFile->eolChar;
 
         foreach ($phpcsFile->getTokens() as $key => $token) {
             if ($token['code'] !== T_WHITESPACE) {
-                $lineNumbersList[$token['line']] = false;
-                $emptyLineCount = $token['code'] === T_OPEN_CURLY_BRACKET ? 1 : 0;
+                $allowedBlankLines = $token['code'] === T_OPEN_CURLY_BRACKET ? 0 : 1;
 
                 continue;
             }
 
-            if (!isset($lineNumbersList[$token['line']])) {
-                $lineNumbersList[$token['line']] = true;
-                $emptyLineCount++;
+            if ($token['column'] !== 1 || !str_ends_with($token['content'], $eol)) {
+                continue;
             }
 
-            if ($emptyLineCount > 2) {
-                $phpcsFile->addFixableError(
-                    error: 'Extra empty line must be removed',
-                    stackPtr: $key - 1,
-                    code: 'LineWhitespace',
-                );
-                $phpcsFile->fixer->replaceToken(stackPtr: $key - 1, content: '');
+            if ($allowedBlankLines > 0) {
+                $allowedBlankLines--;
+
+                continue;
+            }
+
+            $fix = $phpcsFile->addFixableError(
+                error: 'Extra empty line must be removed',
+                stackPtr: $key,
+                code: 'LineWhitespace',
+            );
+
+            if ($fix) {
+                $phpcsFile->fixer->replaceToken($key, content: '');
             }
         }
+
+        return $phpcsFile->numTokens;
     }
 
     #[Override]

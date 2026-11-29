@@ -7,6 +7,7 @@ namespace Standards\Sniffs\Classes;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
+use PHP_CodeSniffer\Util\Tokens;
 
 final class ClassUsageSniff implements Sniff
 {
@@ -15,29 +16,31 @@ final class ClassUsageSniff implements Sniff
     {
         $tokens = $phpcsFile->getTokens();
         $currentToken = $tokens[$stackPtr];
+        $statementStart = $phpcsFile->findPrevious(
+            types: [T_USE, T_SEMICOLON, T_OPEN_CURLY_BRACKET, T_CLOSE_CURLY_BRACKET, T_OPEN_TAG, T_CLOSE_TAG],
+            start: $stackPtr - 1,
+        );
 
-        if ($currentToken['code'] === T_NS_SEPARATOR) {
-            if ($tokens[$stackPtr - 1]['code'] === T_STRING) {
-                return;
-            }
-
-            $usageEndPtr = $phpcsFile->findNext([T_STRING, T_NS_SEPARATOR], start: $stackPtr + 1, exclude: true);
-            $usageName = $phpcsFile->getTokensAsString($stackPtr, length: $usageEndPtr - $stackPtr);
-        } else {
-            $usageName = $currentToken['content'];
+        if (
+            $statementStart !== false
+            && $tokens[$statementStart]['code'] === T_USE
+            && !isset($tokens[$statementStart]['parenthesis_owner'])
+            && !$phpcsFile->hasCondition($statementStart, types: Tokens::OO_SCOPE_TOKENS)
+        ) {
+            return;
         }
 
         $phpcsFile->addError(
             error: 'Missing import for "%s" via use statement',
             stackPtr: $stackPtr,
             code: 'ClassUsage',
-            data: [$usageName],
+            data: [$currentToken['content']],
         );
     }
 
     #[Override]
     public function register(): array
     {
-        return [T_NS_SEPARATOR, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE];
+        return [T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE];
     }
 }

@@ -7,16 +7,16 @@ namespace Standards\Sniffs\Statements;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
+use PHP_CodeSniffer\Util\Tokens;
 
 final class StatementElseSniff implements Sniff
 {
     #[Override]
     public function process(File $phpcsFile, mixed $stackPtr): void
     {
-        $nextTokenPtr = $phpcsFile->findNext([T_WHITESPACE], start: $stackPtr + 1, exclude: true);
-        $nextToken = $phpcsFile->getTokens()[$nextTokenPtr];
+        $nextTokenPtr = $phpcsFile->findNext(types: Tokens::EMPTY_TOKENS, start: $stackPtr + 1, exclude: true);
 
-        if ($nextToken['code'] !== T_IF) {
+        if (($phpcsFile->getTokens()[$nextTokenPtr]['code'] ?? null) !== T_IF) {
             $phpcsFile->addError(
                 error: 'Usage of ELSE statement are basically not necessary',
                 stackPtr: $stackPtr,

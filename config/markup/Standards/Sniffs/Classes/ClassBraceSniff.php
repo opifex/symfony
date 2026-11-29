@@ -11,6 +11,8 @@ use PHP_CodeSniffer\Util\Tokens;
 
 final class ClassBraceSniff implements Sniff
 {
+    private const array LINE_IGNORED_TOKENS = [T_WHITESPACE, T_INLINE_HTML];
+
     #[Override]
     public function process(File $phpcsFile, mixed $stackPtr): void
     {
@@ -23,30 +25,31 @@ final class ClassBraceSniff implements Sniff
         $scopeOpener = $tokens[$stackPtr]['scope_opener'];
         $scopeCloser = $tokens[$stackPtr]['scope_closer'];
 
-        $isAnonymousClass = $tokens[$stackPtr]['code'] === T_ANON_CLASS;
+        $scopeCode = $tokens[$stackPtr]['code'];
 
-        if ($isAnonymousClass) {
-            $nextNonEmptyToken = $phpcsFile->findNext(
-                types: Tokens::EMPTY_TOKENS,
+        if ($scopeCode === T_ANON_CLASS) {
+            $bodyContent = $phpcsFile->findNext(
+                types: T_WHITESPACE,
                 start: $scopeOpener + 1,
                 end: $scopeCloser,
                 exclude: true,
             );
 
-            if ($nextNonEmptyToken === false) {
+            if ($bodyContent === false) {
                 $this->collapseToSingleLine($phpcsFile, $tokens, $scopeOpener, $scopeCloser);
 
                 return;
             }
         }
 
-        $lineStart = $phpcsFile->findFirstOnLine([T_WHITESPACE, T_INLINE_HTML], $stackPtr, exclude: true);
+        $lineStart = $phpcsFile->findFirstOnLine(types: self::LINE_IGNORED_TOKENS, start: $stackPtr, exclude: true);
 
-        while ($tokens[$lineStart]['code'] === T_CONSTANT_ENCAPSED_STRING
+        while (
+            $tokens[$lineStart]['code'] === T_CONSTANT_ENCAPSED_STRING
             && $tokens[$lineStart - 1]['code'] === T_CONSTANT_ENCAPSED_STRING
         ) {
             $lineStart = $phpcsFile->findFirstOnLine(
-                types: [T_WHITESPACE, T_INLINE_HTML],
+                types: self::LINE_IGNORED_TOKENS,
                 start: $lineStart - 1,
                 exclude: true,
             );
@@ -79,20 +82,20 @@ final class ClassBraceSniff implements Sniff
             );
 
             if ($fix === true) {
-                if ($tokens[$lastContent]['line'] === $tokens[$scopeCloser]['line']) {
-                    $phpcsFile->fixer->addNewlineBefore(stackPtr: $scopeCloser);
-                } else {
-                    $phpcsFile->fixer->addNewlineBefore(stackPtr: $closerLineStart + 1);
-                }
+                $phpcsFile->fixer->addNewlineBefore($scopeCloser);
             }
 
             return;
         }
 
-        $closerLineStart = $phpcsFile->findFirstOnLine([T_WHITESPACE, T_INLINE_HTML], $scopeCloser, exclude: true);
+        $closerLineStart = $phpcsFile->findFirstOnLine(
+            types: self::LINE_IGNORED_TOKENS,
+            start: $scopeCloser,
+            exclude: true,
+        );
         $braceIndent = $tokens[$closerLineStart]['column'];
 
-        $isSwitchBranch = $tokens[$stackPtr]['code'] === T_DEFAULT || $tokens[$stackPtr]['code'] === T_CASE;
+        $isSwitchBranch = $scopeCode === T_DEFAULT || $scopeCode === T_CASE;
         $closingBraceNeedsReindent = !$isSwitchBranch && $braceIndent !== $startColumn;
 
         if ($closingBraceNeedsReindent) {
@@ -107,10 +110,19 @@ final class ClassBraceSniff implements Sniff
                 $diff = $startColumn - $braceIndent;
 
                 if ($diff > 0) {
-                    $phpcsFile->fixer->addContentBefore($closerLineStart, str_repeat(string: ' ', times: $diff));
-                } else {
-                    $phpcsFile->fixer->substrToken(stackPtr: $closerLineStart - 1, start: 0, length: $diff);
+                    $phpcsFile->fixer->addContentBefore(
+                        stackPtr: $closerLineStart,
+                        content: str_repeat(string: ' ', times: $diff),
+                    );
+
+                    return;
                 }
+
+                $indent = $tokens[$closerLineStart - 1]['content'];
+                $phpcsFile->fixer->replaceToken(
+                    stackPtr: $closerLineStart - 1,
+                    content: substr($indent, offset: 0, length: $diff),
+                );
             }
         }
     }
@@ -143,7 +155,7 @@ final class ClassBraceSniff implements Sniff
         $phpcsFile->fixer->beginChangeset();
 
         for ($i = $scopeOpener + 1; $i < $scopeCloser; $i++) {
-            $phpcsFile->fixer->replaceToken(stackPtr: $i, content: '');
+            $phpcsFile->fixer->replaceToken($i, content: '');
         }
 
         $phpcsFile->fixer->endChangeset();

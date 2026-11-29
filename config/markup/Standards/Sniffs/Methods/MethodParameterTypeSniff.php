@@ -13,11 +13,13 @@ final class MethodParameterTypeSniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, mixed $stackPtr): void
     {
-        $methodName = $this->getMethodName($phpcsFile, $stackPtr);
+        $methodName = null;
         $methodParameters = $phpcsFile->getMethodParameters($stackPtr);
 
         foreach ($methodParameters as $parameter) {
             if ($parameter['type_hint'] === '') {
+                $methodName ??= $this->getMethodName($phpcsFile, $stackPtr);
+
                 $phpcsFile->addError(
                     error: 'The method "%s" has parameter %s without type hinting',
                     stackPtr: $stackPtr,

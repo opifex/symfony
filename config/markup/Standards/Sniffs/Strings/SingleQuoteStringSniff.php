@@ -13,18 +13,28 @@ final class SingleQuoteStringSniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, mixed $stackPtr): void
     {
-        $constantContent = $phpcsFile->getTokens()[$stackPtr]['content'];
+        $token = $phpcsFile->getTokens()[$stackPtr];
+        $constantContent = $token['orig_content'] ?? $token['content'];
 
-        if (str_starts_with($constantContent, '"') && str_ends_with($constantContent, '"')) {
-            if (!preg_match(pattern: '/[$\\\]/', subject: $constantContent)) {
-                $phpcsFile->addFixableError(
-                    error: 'String must be enclosed in single quotes',
-                    stackPtr: $stackPtr,
-                    code: 'ConstantString',
-                );
-                $replacedContent = strtr(trim($constantContent, characters: '"'), ['\'' => '\\\'', '\"' => '"']);
-                $phpcsFile->fixer->replaceToken($stackPtr, content: '\'' . $replacedContent . '\'');
-            }
+        if (
+            strlen($constantContent) < 2
+            || !str_starts_with($constantContent, needle: '"')
+            || !str_ends_with($constantContent, needle: '"')
+            || strpbrk($constantContent, characters: '$\\') !== false
+        ) {
+            return;
+        }
+
+        $fix = $phpcsFile->addFixableError(
+            error: 'String must be enclosed in single quotes',
+            stackPtr: $stackPtr,
+            code: 'ConstantString',
+        );
+
+        if ($fix) {
+            $literal = substr($constantContent, offset: 1, length: -1);
+            $content = str_replace(search: '\'', replace: '\\\'', subject: $literal);
+            $phpcsFile->fixer->replaceToken($stackPtr, content: '\'' . $content . '\'');
         }
     }
 
