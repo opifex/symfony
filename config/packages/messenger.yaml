@@ -8,13 +8,13 @@ framework:
         middleware:
           - application_correlation_id
           - doctrine_ping_connection
-          - doctrine_close_connection
+          - doctrine_dbal_close_connection
       command.bus:
         middleware:
           - application_correlation_id
           - application_message_validation
           - doctrine_ping_connection
-          - doctrine_close_connection
+          - doctrine_dbal_close_connection
           - doctrine_transaction
           - application_event_dispatcher
       query.bus:
@@ -22,13 +22,13 @@ framework:
           - application_correlation_id
           - application_message_validation
           - doctrine_ping_connection
-          - doctrine_close_connection
+          - doctrine_dbal_close_connection
       event.bus:
         default_middleware: allow_no_handlers
         middleware:
           - application_correlation_id
           - doctrine_ping_connection
-          - doctrine_close_connection
+          - doctrine_dbal_close_connection
           - doctrine_transaction
     transports:
       domain_events:
