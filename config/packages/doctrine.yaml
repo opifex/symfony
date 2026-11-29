@@ -10,12 +10,6 @@ doctrine:
       default:
         connection: default
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
-        mappings:
-          default:
-            is_bundle: false
-            dir: '%kernel.project_dir%/src/Infrastructure/Doctrine/Mapping'
-            prefix: App\Infrastructure\Doctrine\Mapping
-            type: attribute
 
 when@test:
   doctrine:
