@@ -28,6 +28,7 @@ final class PayPalWebhookWebTest extends WebTestCase
             'event_type' => 'PAYMENT.CAPTURE.COMPLETED',
         ]);
         self::assertResponseStatusCodeSame(expectedCode: Response::HTTP_ACCEPTED);
+        self::assertQueuedMessageCount(count: 1, transport: 'webhook_events');
     }
 
     public function testWebhookReturnsUnauthorizedWithoutToken(): void

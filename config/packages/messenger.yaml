@@ -1,5 +1,7 @@
 framework:
   messenger:
+    deduplication:
+      lock_factory: lock.messenger.factory
     serializer:
       symfony_serializer:
         service: serializer.messages
@@ -94,4 +96,5 @@ when@test:
   framework:
     messenger:
       transports:
-        domain_events: 'in-memory://'
+        domain_events: 'in-memory://?serialize=true'
+        webhook_events: 'in-memory://?serialize=true'

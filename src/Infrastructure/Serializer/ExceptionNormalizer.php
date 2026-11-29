@@ -121,6 +121,6 @@ final readonly class ExceptionNormalizer implements NormalizerInterface
                 'value' => $this->kernel->isDebug() ? $violation->getInvalidValue() : null,
             ],
             callback: static fn(mixed $value): bool => $value !== '' && $value !== null,
-        ), [...$violations]);
+        ), iterator_to_array($violations, preserve_keys: false));
     }
 }

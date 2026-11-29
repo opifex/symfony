@@ -36,9 +36,11 @@ final readonly class PayPalPayloadConverter implements PayloadConverterInterface
                     $violation->getPropertyPath(),
                     $violation->getMessage(),
                 ]),
-                array: [...$violations],
+                array: iterator_to_array($violations, preserve_keys: false),
             );
-            throw new ParseException(sprintf('Invalid payload. %s', implode(separator: ' ', array: $violationsList)));
+            throw new ParseException(
+                message: sprintf('Invalid payload. %s', implode(separator: ' ', array: $violationsList)),
+            );
         }
 
         /** @var string $id */

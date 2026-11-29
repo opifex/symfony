@@ -1,6 +1,10 @@
 framework:
-  lock: '%env(LOCK_DSN)%'
+  lock:
+    default: '%env(LOCK_DSN)%'
+    messenger: '%env(LOCK_DSN)%'
 
 when@test:
   framework:
-    lock: 'flock'
+    lock:
+      default: 'flock'
+      messenger: 'in-memory'
