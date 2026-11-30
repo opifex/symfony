@@ -13,12 +13,17 @@ final class OperatorEqualitySniff implements Sniff
     #[Override]
     public function process(File $phpcsFile, mixed $stackPtr): void
     {
-        $currentToken = $phpcsFile->getTokens()[$stackPtr];
-        $phpcsFile->addFixableError(
+        $fixable = $phpcsFile->addFixableError(
             error: 'Using not strict equality comparison is forbidden',
             stackPtr: $stackPtr,
             code: 'OperatorEquality',
         );
+
+        if (!$fixable) {
+            return;
+        }
+
+        $currentToken = $phpcsFile->getTokens()[$stackPtr];
 
         if ($currentToken['code'] === T_IS_EQUAL) {
             $phpcsFile->fixer->replaceToken($stackPtr, content: '===');

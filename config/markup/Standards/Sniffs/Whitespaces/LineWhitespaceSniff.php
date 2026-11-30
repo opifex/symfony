@@ -15,6 +15,7 @@ final class LineWhitespaceSniff implements Sniff
     {
         $allowedBlankLines = 1;
         $atLineStart = true;
+        $eol = $phpcsFile->eolChar;
 
         foreach ($phpcsFile->getTokens() as $key => $token) {
             $content = $token['orig_content'] ?? $token['content'];
@@ -22,6 +23,16 @@ final class LineWhitespaceSniff implements Sniff
             if ($token['code'] !== T_WHITESPACE) {
                 $allowedBlankLines = $token['code'] === T_OPEN_CURLY_BRACKET ? 0 : 1;
                 $atLineStart = $this->endsLine($content);
+
+                continue;
+            }
+
+            if ($content === $eol && (!$atLineStart || $allowedBlankLines > 0)) {
+                if ($atLineStart) {
+                    $allowedBlankLines--;
+                }
+
+                $atLineStart = true;
 
                 continue;
             }
@@ -70,6 +81,8 @@ final class LineWhitespaceSniff implements Sniff
 
     private function endsLine(string $content): bool
     {
-        return str_ends_with($content, needle: "\n") || str_ends_with($content, needle: "\r");
+        $last = $content[-1] ?? '';
+
+        return $last === "\n" || $last === "\r";
     }
 }

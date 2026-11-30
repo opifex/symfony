@@ -15,14 +15,14 @@ final class SingleQuoteStringSniff implements Sniff
     {
         $token = $phpcsFile->getTokens()[$stackPtr];
         $constantContent = $token['orig_content'] ?? $token['content'];
-        $prefixLength = strspn($constantContent, characters: 'bB', length: 1);
-        $quotedContent = substr($constantContent, $prefixLength);
+        $first = $constantContent[0] ?? '';
+        $prefixLength = $first === 'b' || $first === 'B' ? 1 : 0;
 
         if (
-            strlen($quotedContent) < 2
-            || !str_starts_with($quotedContent, needle: '"')
-            || !str_ends_with($quotedContent, needle: '"')
-            || strpbrk($quotedContent, characters: '$\\') !== false
+            ($constantContent[$prefixLength] ?? '') !== '"'
+            || strlen($constantContent) <= $prefixLength + 1
+            || !str_ends_with($constantContent, needle: '"')
+            || strpbrk($constantContent, characters: '$\\') !== false
         ) {
             return;
         }
@@ -35,7 +35,7 @@ final class SingleQuoteStringSniff implements Sniff
 
         if ($fix) {
             $prefix = substr($constantContent, offset: 0, length: $prefixLength);
-            $literal = substr($quotedContent, offset: 1, length: -1);
+            $literal = substr($constantContent, offset: $prefixLength + 1, length: -1);
             $content = str_replace(search: '\'', replace: '\\\'', subject: $literal);
             $phpcsFile->fixer->replaceToken($stackPtr, content: $prefix . '\'' . $content . '\'');
         }

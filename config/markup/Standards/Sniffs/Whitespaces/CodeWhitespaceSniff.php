@@ -11,21 +11,21 @@ use PHP_CodeSniffer\Sniffs\Sniff;
 final class CodeWhitespaceSniff implements Sniff
 {
     private const array OPEN_TOKENS = [
-        T_ATTRIBUTE,
-        T_BOOLEAN_NOT,
-        T_OPEN_CURLY_BRACKET,
-        T_OPEN_PARENTHESIS,
-        T_OPEN_SHORT_ARRAY,
-        T_OPEN_SQUARE_BRACKET,
+        T_ATTRIBUTE => true,
+        T_BOOLEAN_NOT => true,
+        T_OPEN_CURLY_BRACKET => true,
+        T_OPEN_PARENTHESIS => true,
+        T_OPEN_SHORT_ARRAY => true,
+        T_OPEN_SQUARE_BRACKET => true,
     ];
 
     private const array CLOSE_TOKENS = [
-        T_ATTRIBUTE_END,
-        T_CLOSE_CURLY_BRACKET,
-        T_CLOSE_PARENTHESIS,
-        T_CLOSE_SHORT_ARRAY,
-        T_CLOSE_SQUARE_BRACKET,
-        T_SEMICOLON,
+        T_ATTRIBUTE_END => true,
+        T_CLOSE_CURLY_BRACKET => true,
+        T_CLOSE_PARENTHESIS => true,
+        T_CLOSE_SHORT_ARRAY => true,
+        T_CLOSE_SQUARE_BRACKET => true,
+        T_SEMICOLON => true,
     ];
 
     #[Override]
@@ -33,24 +33,21 @@ final class CodeWhitespaceSniff implements Sniff
     {
         $tokens = $phpcsFile->getTokens();
         $currentToken = $tokens[$stackPtr];
-        $previousCode = $tokens[$stackPtr - 1]['code'] ?? null;
-        $previousContent = $tokens[$stackPtr - 1]['content'] ?? '';
-        $nextCode = $tokens[$stackPtr + 1]['code'] ?? null;
 
-        if (
-            $currentToken['column'] === 1
-            || strpbrk($currentToken['content'], characters: "\r\n") !== false
-            || $nextCode === null
-            || $previousCode === T_COMMENT
-            || str_ends_with($previousContent, needle: "\n")
-            || str_ends_with($previousContent, needle: "\r")
-        ) {
+        if ($currentToken['column'] === 1 || strpbrk($currentToken['content'], characters: "\r\n") !== false) {
             return;
         }
 
-        $spaceInBegin = in_array($previousCode, haystack: self::OPEN_TOKENS, strict: true);
-        $spaceInEnd = in_array($nextCode, haystack: self::CLOSE_TOKENS, strict: true);
-        $expectedWhitespace = $spaceInBegin || $spaceInEnd ? '' : ' ';
+        $nextCode = $tokens[$stackPtr + 1]['code'] ?? null;
+        $previousCode = $tokens[$stackPtr - 1]['code'] ?? '';
+        $previousEnd = $tokens[$stackPtr - 1]['content'][-1] ?? '';
+
+        if ($nextCode === null || $previousCode === T_COMMENT || $previousEnd === "\n" || $previousEnd === "\r") {
+            return;
+        }
+
+        $removeWhitespace = isset(self::OPEN_TOKENS[$previousCode]) || isset(self::CLOSE_TOKENS[$nextCode]);
+        $expectedWhitespace = $removeWhitespace ? '' : ' ';
 
         if (
             ($currentToken['orig_content'] ?? $currentToken['content']) !== $expectedWhitespace

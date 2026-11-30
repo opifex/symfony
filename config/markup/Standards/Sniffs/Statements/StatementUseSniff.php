@@ -7,11 +7,27 @@ namespace Standards\Sniffs\Statements;
 use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
+use PHP_CodeSniffer\Tokenizers\Tokenizer;
 use PHP_CodeSniffer\Util\Tokens;
+use WeakReference;
 
 final class StatementUseSniff implements Sniff
 {
     private const string ERROR_MESSAGE = 'File have unused dependency %s';
+
+    /** @var WeakReference<Tokenizer>|null */
+    private ?WeakReference $tokenizer = null;
+
+    private int $lastImport = 0;
+
+    private int $unbracketedNamespaceEnd = 0;
+
+    private int $scanEnd = 0;
+
+    private int $scannedThrough = 0;
+
+    /** @var array<string, int> */
+    private array $references = [];
 
     #[Override]
     public function process(File $phpcsFile, mixed $stackPtr): void
@@ -28,16 +44,20 @@ final class StatementUseSniff implements Sniff
             return;
         }
 
-        $namespace = $phpcsFile->getCondition($stackPtr, type: T_NAMESPACE);
-        $namespaceEnd = $namespace !== false
-            ? $tokens[$namespace]['scope_closer']
-            : ($phpcsFile->findNext(types: T_NAMESPACE, start: $end + 1) ?: null);
+        if ($this->tokenizer?->get() !== $phpcsFile->tokenizer || $stackPtr <= $this->lastImport) {
+            $this->tokenizer = WeakReference::create($phpcsFile->tokenizer);
+            $this->unbracketedNamespaceEnd = 0;
+            $this->scanEnd = 0;
+        }
+
+        $this->lastImport = $stackPtr;
+        $namespaceEnd = $this->getNamespaceEnd($phpcsFile, $stackPtr, $end);
 
         $aliases = $this->getImportAliases($phpcsFile, $stackPtr, $end);
         $unusedAliases = $this->getUnusedAliases(
             phpcsFile: $phpcsFile,
             aliases: $aliases,
-            start: $end,
+            importEnd: $end,
             end: $namespaceEnd,
         );
 
@@ -94,6 +114,22 @@ final class StatementUseSniff implements Sniff
     {
         return !isset($phpcsFile->getTokens()[$stackPtr]['parenthesis_owner'])
             && !$phpcsFile->hasCondition($stackPtr, types: Tokens::OO_SCOPE_TOKENS);
+    }
+
+    private function getNamespaceEnd(File $phpcsFile, int $stackPtr, int $importEnd): int
+    {
+        $namespace = $phpcsFile->getCondition($stackPtr, type: T_NAMESPACE);
+
+        if ($namespace !== false) {
+            return $phpcsFile->getTokens()[$namespace]['scope_closer'];
+        }
+
+        if ($importEnd >= $this->unbracketedNamespaceEnd) {
+            $end = $phpcsFile->findNext(types: T_NAMESPACE, start: $importEnd + 1);
+            $this->unbracketedNamespaceEnd = $end === false ? $phpcsFile->numTokens : $end;
+        }
+
+        return $this->unbracketedNamespaceEnd;
     }
 
     /**
@@ -155,85 +191,126 @@ final class StatementUseSniff implements Sniff
      *
      * @return array<string, int>
      */
-    private function getUnusedAliases(File $phpcsFile, array $aliases, int $start, ?int $end): array
+    private function getUnusedAliases(File $phpcsFile, array $aliases, int $importEnd, int $end): array
     {
+        if ($this->scanEnd !== $end) {
+            $this->scanEnd = $end;
+            $this->scannedThrough = $importEnd;
+            $this->references = [];
+        }
+
+        foreach (array_keys($aliases) as $alias) {
+            // Only references after this import count, including when we scanned them for an earlier import.
+            if (($this->references[$alias] ?? -1) > $importEnd) {
+                unset($aliases[$alias]);
+            }
+        }
+
         $tokens = $phpcsFile->getTokens();
         $tokenCodes = [T_USE, T_STRING, T_DOC_COMMENT_STRING, T_NAME_QUALIFIED, T_DOC_COMMENT_WHITESPACE];
-        $excludedPreviousCodes = [T_DOUBLE_COLON, T_FUNCTION, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR];
 
-        while ($aliases !== [] && ($pointer = $phpcsFile->findNext($tokenCodes, start: $start + 1, end: $end))) {
+        $start = max($importEnd, $this->scannedThrough);
+
+        while ($aliases !== []) {
+            $pointer = $phpcsFile->findNext($tokenCodes, start: $start + 1, end: $end);
+
+            if ($pointer === false) {
+                $start = $end;
+
+                break;
+            }
+
             $start = $pointer;
 
             if ($tokens[$pointer]['code'] === T_USE && $this->isImport($phpcsFile, $pointer)) {
                 $start = $phpcsFile->findNext(types: [T_SEMICOLON, T_CLOSE_TAG], start: $pointer + 1, end: $end);
 
                 if ($start === false) {
+                    $start = $end;
+
                     break;
                 }
 
                 continue;
             }
 
-            $previous = $phpcsFile->findPrevious(types: Tokens::EMPTY_TOKENS, start: $pointer - 1, exclude: true);
-
-            if (in_array($tokens[$previous]['code'], $excludedPreviousCodes, strict: true)) {
-                continue;
-            }
-
-            $isDoc = in_array(
-                needle: $tokens[$pointer]['code'],
-                haystack: [T_DOC_COMMENT_STRING, T_DOC_COMMENT_WHITESPACE],
-                strict: true,
-            );
-            $content = $tokens[$pointer]['content'];
-
-            if ($isDoc) {
-                $content = preg_replace(pattern: '/\$[A-Za-z_][A-Za-z0-9_]*/', replacement: '', subject: $content);
-            }
-
-            $name = str_replace(search: ['[', ']', ' '], replace: '', subject: $content);
-
-            if ($isDoc) {
-                $name = preg_replace(pattern: '/\b[A-Za-z_][A-Za-z0-9_]*\??:(?!:)/', replacement: '', subject: $name);
-            }
-
-            $next = $phpcsFile->findNext(types: Tokens::EMPTY_TOKENS, start: $pointer + 1, exclude: true);
-
-            if (!$isDoc && ($tokens[$next]['code'] ?? null) === T_EQUAL) {
-                continue;
-            }
-            $isFunctionCall = !$isDoc
-                && ($tokens[$next]['code'] ?? null) === T_OPEN_PARENTHESIS
-                && $tokens[$previous]['code'] !== T_NEW
-                && !isset($tokens[$pointer]['attribute_opener']);
-
-            foreach (preg_split(pattern: '/[|&,<>{}:()]/', subject: $name) as $type) {
-                $type = ltrim($type, characters: '?');
-                $alias = strstr($type, needle: '\\', before_needle: true);
-
-                $name = $alias !== false ? $alias : $type;
-                $normalized = strtolower($name);
-
-                if ($isFunctionCall && $alias === false) {
-                    unset($aliases['function:' . $normalized]);
-
-                    continue;
-                }
-
-                $isClass = $isDoc || $alias !== false
-                    || $this->isClassReference($phpcsFile, $tokens, $pointer, $previous, $next);
-
-                if ($isClass) {
-                    unset($aliases['class:' . $normalized]);
-
-                    continue;
-                }
-
-                unset($aliases['const:' . $name]);
+            foreach ($this->getReferenceKeys($phpcsFile, $tokens, $pointer) as $key) {
+                $this->references[$key] = $pointer;
+                unset($aliases[$key]);
             }
         }
 
+        $this->scannedThrough = $start;
+
         return $aliases;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $tokens
+     *
+     * @return iterable<string>
+     */
+    private function getReferenceKeys(File $phpcsFile, array $tokens, int $pointer): iterable
+    {
+        $previous = $phpcsFile->findPrevious(types: Tokens::EMPTY_TOKENS, start: $pointer - 1, exclude: true);
+        $excludedPreviousCodes = [T_DOUBLE_COLON, T_FUNCTION, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR];
+
+        if (in_array($tokens[$previous]['code'], $excludedPreviousCodes, strict: true)) {
+            return;
+        }
+
+        $isDoc = in_array(
+            needle: $tokens[$pointer]['code'],
+            haystack: [T_DOC_COMMENT_STRING, T_DOC_COMMENT_WHITESPACE],
+            strict: true,
+        );
+        $content = $tokens[$pointer]['content'];
+
+        if ($isDoc) {
+            $content = preg_replace(pattern: '/\$[A-Za-z_][A-Za-z0-9_]*/', replacement: '', subject: $content);
+        }
+
+        $name = str_replace(search: ['[', ']', ' '], replace: '', subject: $content);
+
+        if ($isDoc) {
+            $name = preg_replace(pattern: '/\b[A-Za-z_][A-Za-z0-9_]*\??:(?!:)/', replacement: '', subject: $name);
+        }
+
+        $next = $phpcsFile->findNext(types: Tokens::EMPTY_TOKENS, start: $pointer + 1, exclude: true);
+
+        if (!$isDoc && ($tokens[$next]['code'] ?? null) === T_EQUAL) {
+            return;
+        }
+
+        $isFunctionCall = !$isDoc
+            && ($tokens[$next]['code'] ?? null) === T_OPEN_PARENTHESIS
+            && $tokens[$previous]['code'] !== T_NEW
+            && !isset($tokens[$pointer]['attribute_opener']);
+
+        foreach (preg_split(pattern: '/[|&,<>{}:()]/', subject: $name) as $type) {
+            $type = ltrim($type, characters: '?');
+            $alias = strstr($type, needle: '\\', before_needle: true);
+            $name = $alias !== false ? $alias : $type;
+            $normalized = strtolower($name);
+
+            if ($isFunctionCall && $alias === false) {
+                yield 'function:' . $normalized;
+
+                continue;
+            }
+
+            if (
+                $isDoc
+                || $alias !== false
+                || $this->isClassReference($phpcsFile, $tokens, $pointer, $previous, $next)
+            ) {
+                yield 'class:' . $normalized;
+
+                continue;
+            }
+
+            yield 'const:' . $name;
+        }
     }
 
     /**

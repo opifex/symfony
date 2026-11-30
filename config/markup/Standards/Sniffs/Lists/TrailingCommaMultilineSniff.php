@@ -60,14 +60,13 @@ final class TrailingCommaMultilineSniff implements Sniff
             }
         }
 
-        $lastContent = $phpcsFile->findPrevious(
-            types: Tokens::EMPTY_TOKENS,
-            start: $scopeCloser - 1,
-            end: $scopeOpener,
-            exclude: true,
-        );
+        $lastContent = $scopeCloser - 1;
 
-        if ($lastContent === false || $lastContent === $scopeOpener) {
+        while ($lastContent > $scopeOpener && isset(Tokens::EMPTY_TOKENS[$tokens[$lastContent]['code']])) {
+            $lastContent--;
+        }
+
+        if ($lastContent <= $scopeOpener) {
             return;
         }
 
@@ -75,15 +74,11 @@ final class TrailingCommaMultilineSniff implements Sniff
             return;
         }
 
-        if ($tokens[$lastContent]['line'] === $tokens[$scopeCloser]['line']) {
-            $between = $phpcsFile->getTokensAsString(
-                start: $lastContent + 1,
-                length: $scopeCloser - $lastContent - 1,
-            );
-
-            if (strpbrk($between, characters: "\r\n") === false) {
-                return;
-            }
+        if (
+            $tokens[$lastContent]['line'] === $tokens[$scopeCloser]['line']
+            && !$this->hasLineBreak($tokens, start: $lastContent + 1, end: $scopeCloser)
+        ) {
+            return;
         }
 
         $fix = $phpcsFile->addFixableError(
@@ -101,6 +96,18 @@ final class TrailingCommaMultilineSniff implements Sniff
     public function register(): array
     {
         return [T_CLOSE_SHORT_ARRAY, T_MATCH, T_CLOSE_PARENTHESIS];
+    }
+
+    /** @param array<int, array<string, mixed>> $tokens */
+    private function hasLineBreak(array $tokens, int $start, int $end): bool
+    {
+        for ($ptr = $start; $ptr < $end; $ptr++) {
+            if (strpbrk($tokens[$ptr]['content'], characters: "\r\n") !== false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param array<int, array<string, mixed>> $tokens */
