@@ -212,12 +212,14 @@ final class JsonLoginAuthenticatorTest extends TestCase
             if ($tokens === 0) {
                 $this->authenticator->authenticate($this->createSigninRequest());
             }
+
             if ($tokens !== 0) {
                 $this->authenticator->onAuthenticationFailure(
                     $this->createSigninRequest(),
                     new AuthenticationException(),
                 );
             }
+
             self::fail(message: 'Expected a throttling exception.');
         } catch (TooManyRequestsHttpException $exception) {
             $retryAfter = $exception->getHeaders()['Retry-After'];
