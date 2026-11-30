@@ -18,6 +18,11 @@ final class OperatorIncDecSniff implements Sniff
         T_PARENT => T_PARENT,
         T_STATIC => T_STATIC,
         T_OPEN_PARENTHESIS => T_OPEN_PARENTHESIS,
+        T_OPEN_SHORT_ARRAY => T_OPEN_SHORT_ARRAY,
+        T_ARRAY => T_ARRAY,
+        T_CONSTANT_ENCAPSED_STRING => T_CONSTANT_ENCAPSED_STRING,
+        T_DOUBLE_QUOTED_STRING => T_DOUBLE_QUOTED_STRING,
+        T_BINARY_CAST => T_BINARY_CAST,
     ];
 
     #[Override]

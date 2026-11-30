@@ -49,7 +49,7 @@ trait HttpClientRequestsTrait
     {
         /** @var KernelBrowser $client */
         $client = self::getClient();
-        $client->loginUser(new InMemoryUser(username: $email, password: null), firewallContext: 'authorization');
+        $client->loginUser(new InMemoryUser($email, password: null), firewallContext: 'authorization');
     }
 
     public static function sendAuthorizationRequest(string $email, string $password): void

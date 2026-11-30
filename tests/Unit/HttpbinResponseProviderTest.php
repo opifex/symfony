@@ -27,7 +27,7 @@ final class HttpbinResponseProviderTest extends TestCase
 
         $json = $httpbinResponseProvider->getJson();
 
-        self::assertSame(expected: $json, actual: $response);
+        self::assertSame($json, $response);
     }
 
     public function testGetJsonThrowsExceptionOnHttpError(): void

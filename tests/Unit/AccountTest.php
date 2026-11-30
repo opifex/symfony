@@ -43,7 +43,7 @@ final class AccountTest extends TestCase
 
     public function testRegisterRaisesAccountRegisteredEvent(): void
     {
-        self::assertSame(expected: [], actual: $this->account->releaseEvents());
+        self::assertSame([], $this->account->releaseEvents());
 
         $registered = $this->account->register();
         $events = $registered->releaseEvents();

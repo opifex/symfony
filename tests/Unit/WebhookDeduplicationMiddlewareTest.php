@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\ExceptionInterface;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -17,19 +18,25 @@ use Symfony\Component\RemoteEvent\RemoteEvent;
 
 final class WebhookDeduplicationMiddlewareTest extends TestCase
 {
+    /**
+     * @throws ExceptionInterface
+     */
     #[DataProvider('providers')]
     public function testAddsAStampWithTheConfiguredTtl(string $provider, string $key): void
     {
         $bus = new MessageBus([new WebhookDeduplicationMiddleware(deduplicationTtl: 1200.0)]);
-        $message = new ConsumeRemoteEventMessage($provider, new RemoteEvent('completed', 'event-id', []));
+        $message = new ConsumeRemoteEventMessage(
+            type: $provider,
+            event: new RemoteEvent(name: 'completed', id: 'event-id', payload: []),
+        );
 
         $envelope = $bus->dispatch($message);
 
         self::assertSame($message, $envelope->getMessage());
-        $stamp = $envelope->last(DeduplicateStamp::class);
-        self::assertInstanceOf(DeduplicateStamp::class, $stamp);
-        self::assertSame('webhook_deduplication:' . $key, (string) $stamp->getKey());
-        self::assertSame(1200.0, $stamp->getTtl());
+        $stamp = $envelope->last(stampFqcn: DeduplicateStamp::class);
+        self::assertInstanceOf(expected: DeduplicateStamp::class, actual: $stamp);
+        self::assertSame(expected: 'webhook_deduplication:' . $key, actual: (string) $stamp->getKey());
+        self::assertSame(expected: 1200.0, actual: $stamp->getTtl());
         self::assertFalse($stamp->onlyDeduplicateInQueue());
     }
 
@@ -42,6 +49,9 @@ final class WebhookDeduplicationMiddlewareTest extends TestCase
         yield 'another provider' => ['another-provider', 'another-provider:event-id'];
     }
 
+    /**
+     * @throws ExceptionInterface
+     */
     #[DataProvider('unchangedEnvelopes')]
     public function testPreservesEnvelopesThatDoNotNeedAStamp(Envelope $envelope): void
     {
@@ -58,19 +68,29 @@ final class WebhookDeduplicationMiddlewareTest extends TestCase
      */
     public static function unchangedEnvelopes(): iterable
     {
-        $event = new RemoteEvent('completed', 'event-id', []);
-        $message = new ConsumeRemoteEventMessage('paypal', $event);
+        $event = new RemoteEvent(name: 'completed', id: 'event-id', payload: []);
+        $message = new ConsumeRemoteEventMessage(type: 'paypal', event: $event);
 
         yield 'unrelated message' => [new Envelope(new stdClass())];
-        yield 'missing event ID' => [new Envelope(new ConsumeRemoteEventMessage(
-            'another-provider',
-            new RemoteEvent('completed', '', []),
-        ))];
-        yield 'existing stamp' => [new Envelope($message, [new DeduplicateStamp('custom-key', 1800.0)])];
-        yield 'legacy received message' => [new Envelope($message, [new ReceivedStamp('webhook_events')])];
-        yield 'received stamped message' => [new Envelope($message, [
-            new DeduplicateStamp('paypal:event-id'),
-            new ReceivedStamp('webhook_events'),
-        ])];
+        yield 'missing event ID' => [
+            new Envelope(
+                new ConsumeRemoteEventMessage(
+                    type: 'another-provider',
+                    event: new RemoteEvent(name: 'completed', id: '', payload: []),
+                ),
+            ),
+        ];
+        yield 'existing stamp' => [new Envelope($message, [new DeduplicateStamp(key: 'custom-key', ttl: 1800.0)])];
+        yield 'legacy received message' => [
+            new Envelope($message, [
+                new ReceivedStamp(transportName: 'webhook_events'),
+            ]),
+        ];
+        yield 'received stamped message' => [
+            new Envelope($message, [
+                new DeduplicateStamp(key: 'paypal:event-id'),
+                new ReceivedStamp(transportName: 'webhook_events'),
+            ]),
+        ];
     }
 }

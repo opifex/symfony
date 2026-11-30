@@ -22,7 +22,7 @@ trait HttpMockClientTrait
             function (string $method, string $url) use ($mockResponses): ResponseInterface {
                 foreach ($mockResponses as $mockResponse) {
                     if ($mockResponse->requestMethod === $method && $mockResponse->requestUrl === $url) {
-                        return new MockResponse(body: $mockResponse->responseBody, info: [
+                        return new MockResponse($mockResponse->responseBody, [
                             'http_code' => $mockResponse->responseStatusCode,
                             'response_headers' => $mockResponse->responseHeaders,
                         ]);

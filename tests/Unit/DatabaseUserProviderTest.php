@@ -69,7 +69,7 @@ final class DatabaseUserProviderTest extends TestCase
             expected: $passwordAuthenticatedUser->getUserIdentifier(),
             actual: $loadedUser->getUserIdentifier(),
         );
-        self::assertEquals(expected: $passwordAuthenticatedUser->getRoles(), actual: $loadedUser->getRoles());
+        self::assertEquals($passwordAuthenticatedUser->getRoles(), $loadedUser->getRoles());
     }
 
     public function testLoadUserByIdentifierWithInvalidIdentifier(): void

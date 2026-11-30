@@ -34,6 +34,7 @@ final class CodeWhitespaceSniff implements Sniff
         $tokens = $phpcsFile->getTokens();
         $currentToken = $tokens[$stackPtr];
         $previousCode = $tokens[$stackPtr - 1]['code'] ?? null;
+        $previousContent = $tokens[$stackPtr - 1]['content'] ?? '';
         $nextCode = $tokens[$stackPtr + 1]['code'] ?? null;
 
         if (
@@ -41,6 +42,8 @@ final class CodeWhitespaceSniff implements Sniff
             || strpbrk($currentToken['content'], characters: "\r\n") !== false
             || $nextCode === null
             || $previousCode === T_COMMENT
+            || str_ends_with($previousContent, needle: "\n")
+            || str_ends_with($previousContent, needle: "\r")
         ) {
             return;
         }

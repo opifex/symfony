@@ -29,11 +29,11 @@ final class RequestNormalizerTest extends TestCase
     public function testNormalizesQueryParameterTypes(mixed $value, mixed $expected): void
     {
         $requestNormalizer = new RequestNormalizer();
-        $request = new Request(query: ['value' => $value]);
+        $request = new Request(['value' => $value]);
         $normalized = $requestNormalizer->normalize($request);
 
         self::assertArrayHasKey(key: 'value', array: $normalized);
-        self::assertSame(expected: $expected, actual: $normalized['value']);
+        self::assertSame($expected, $normalized['value']);
     }
 
     #[DataProvider(methodName: 'contentDataProvider')]
@@ -44,7 +44,7 @@ final class RequestNormalizerTest extends TestCase
         $normalized = $requestNormalizer->normalize($request);
 
         self::assertArrayHasKey(key: 'value', array: $normalized);
-        self::assertSame(expected: $expected, actual: $normalized['value']);
+        self::assertSame($expected, $normalized['value']);
     }
 
     public function testNormalizeUploadedFile(): void
@@ -142,7 +142,7 @@ final class RequestNormalizerTest extends TestCase
         $requestNormalizer = new RequestNormalizer();
         $normalized = $requestNormalizer->normalize(new Request(content: 'invalid'));
 
-        self::assertEquals(expected: [], actual: $normalized);
+        self::assertEquals([], $normalized);
     }
 
     public static function queryDataProvider(): iterable

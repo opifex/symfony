@@ -32,9 +32,9 @@ final class PasswordHashTest extends TestCase
     #[DataProvider(methodName: 'validHashProvider')]
     public function testValidHashIsAccepted(string $hash): void
     {
-        $passwordHash = PasswordHash::fromString(passwordHash: $hash);
+        $passwordHash = PasswordHash::fromString($hash);
 
-        self::assertSame(expected: $hash, actual: $passwordHash->toString());
+        self::assertSame($hash, $passwordHash->toString());
     }
 
     public function testHashWithSurroundingSpacesIsTrimmed(): void
@@ -42,7 +42,7 @@ final class PasswordHashTest extends TestCase
         $hash = '$2y$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234';
         $passwordHash = PasswordHash::fromString(passwordHash: " {$hash} ");
 
-        self::assertSame(expected: $hash, actual: $passwordHash->toString());
+        self::assertSame($hash, $passwordHash->toString());
     }
 
     public static function validHashProvider(): iterable

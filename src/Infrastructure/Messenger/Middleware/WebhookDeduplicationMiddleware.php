@@ -41,7 +41,7 @@ final readonly class WebhookDeduplicationMiddleware implements MiddlewareInterfa
         }
 
         $deduplicationKey = 'webhook_deduplication:' . $message->getType() . ':' . $message->getEvent()->getId();
-        $envelope = $envelope->with(new DeduplicateStamp(key: $deduplicationKey, ttl: $this->deduplicationTtl));
+        $envelope = $envelope->with(new DeduplicateStamp($deduplicationKey, $this->deduplicationTtl));
 
         return $stack->next()->handle($envelope, $stack);
     }

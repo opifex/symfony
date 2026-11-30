@@ -32,9 +32,9 @@ final class JsonLoginAuthenticatorTest extends TestCase
         $this->emailIpLoginRateLimiterFactory = $this->createMock(type: RateLimiterFactoryInterface::class);
         $this->ipLoginRateLimiterFactory = $this->createMock(type: RateLimiterFactoryInterface::class);
         $this->authenticator = new JsonLoginAuthenticator(
-            $this->clock,
-            $this->emailIpLoginRateLimiterFactory,
-            $this->ipLoginRateLimiterFactory,
+            clock: $this->clock,
+            emailIpLoginRateLimiterFactory: $this->emailIpLoginRateLimiterFactory,
+            ipLoginRateLimiterFactory: $this->ipLoginRateLimiterFactory,
         );
     }
 

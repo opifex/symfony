@@ -101,13 +101,13 @@ final class WebhookDeduplicationKernelTest extends KernelTestCase
         self::assertInstanceOf(expected: ReleaseDeduplicationLockOnFailureListener::class, actual: $listener);
         $envelope = $bus->dispatch(self::createMessage(id: 'event-failure'));
         $error = new RuntimeException(message: 'Payment processing failed.');
-        $retry = new WorkerMessageFailedEvent($envelope, 'webhook_events', $error);
+        $retry = new WorkerMessageFailedEvent($envelope, receiverName: 'webhook_events', error: $error);
         $retry->setForRetry();
         $listener->onMessageFailed($retry);
         $bus->dispatch(self::createMessage(id: 'event-failure'));
         self::assertQueuedMessageCount(count: 1, transport: 'webhook_events');
         $listener->onMessageFailed(
-            event: new WorkerMessageFailedEvent(envelope: $envelope, receiverName: 'webhook_events', error: $error),
+            event: new WorkerMessageFailedEvent($envelope, receiverName: 'webhook_events', error: $error),
         );
         $bus->dispatch(self::createMessage(id: 'event-failure'));
         self::assertQueuedMessageCount(count: 2, transport: 'webhook_events');

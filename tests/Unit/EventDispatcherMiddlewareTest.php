@@ -58,14 +58,14 @@ final class EventDispatcherMiddlewareTest extends TestCase
             ->willReturn(new Envelope($event));
 
         $publishDomainEventMiddleware = new EventDispatcherMiddleware(
-            $this->domainEventCollector,
-            $this->messageBus,
+            domainEventCollector: $this->domainEventCollector,
+            messageBus: $this->messageBus,
         );
 
         $result = $publishDomainEventMiddleware->handle($envelope, $this->stack);
 
-        self::assertSame(expected: $envelope, actual: $result);
-        self::assertSame(expected: [], actual: $this->domainEventCollector->releaseEvents());
+        self::assertSame($envelope, $result);
+        self::assertSame([], $this->domainEventCollector->releaseEvents());
     }
 
     /**
@@ -97,13 +97,13 @@ final class EventDispatcherMiddlewareTest extends TestCase
             });
 
         $publishDomainEventMiddleware = new EventDispatcherMiddleware(
-            $this->domainEventCollector,
-            $this->messageBus,
+            domainEventCollector: $this->domainEventCollector,
+            messageBus: $this->messageBus,
         );
 
         $publishDomainEventMiddleware->handle($envelope, $this->stack);
 
-        self::assertSame(expected: [$firstEvent, $secondEvent], actual: $publishedEvents);
+        self::assertSame([$firstEvent, $secondEvent], $publishedEvents);
     }
 
     /**
@@ -127,17 +127,17 @@ final class EventDispatcherMiddlewareTest extends TestCase
         $this->messageBus->expects($this->never())->method(constraint: 'dispatch');
 
         $publishDomainEventMiddleware = new EventDispatcherMiddleware(
-            $this->domainEventCollector,
-            $this->messageBus,
+            domainEventCollector: $this->domainEventCollector,
+            messageBus: $this->messageBus,
         );
 
         try {
             $publishDomainEventMiddleware->handle($envelope, $this->stack);
-            self::fail('Expected RuntimeException was not thrown.');
+            self::fail(message: 'Expected RuntimeException was not thrown.');
         } catch (RuntimeException $runtimeException) {
             self::assertSame(expected: 'handler failed', actual: $runtimeException->getMessage());
         }
 
-        self::assertSame(expected: [], actual: $this->domainEventCollector->releaseEvents());
+        self::assertSame([], $this->domainEventCollector->releaseEvents());
     }
 }

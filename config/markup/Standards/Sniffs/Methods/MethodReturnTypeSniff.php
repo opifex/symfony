@@ -8,6 +8,14 @@ use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
 use PHP_CodeSniffer\Util\Tokens;
+use PhpParser\ErrorHandler\Collecting;
+use PhpParser\Node;
+use PhpParser\Node\Expr\Yield_;
+use PhpParser\Node\Expr\YieldFrom;
+use PhpParser\Node\FunctionLike;
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\Return_;
+use PhpParser\ParserFactory;
 
 final class MethodReturnTypeSniff implements Sniff
 {
@@ -78,36 +86,41 @@ final class MethodReturnTypeSniff implements Sniff
             return false;
         }
 
-        $tokenPtr = $tokens[$stackPtr]['scope_opener'];
+        $opener = $tokens[$stackPtr]['scope_opener'];
         $closer = $tokens[$stackPtr]['scope_closer'];
-        $types = [T_RETURN, T_YIELD, T_YIELD_FROM, T_FN];
-
-        while ($tokenPtr = $phpcsFile->findNext($types, start: $tokenPtr + 1, end: $closer)) {
-            if ($tokens[$tokenPtr]['code'] === T_FN) {
-                // PHPCS omits arrow functions from the conditions of their expression tokens.
-                $tokenPtr = $tokens[$tokenPtr]['scope_closer'] ?? $tokenPtr;
-
-                continue;
-            }
-
-            $functionScopes = array_intersect($tokens[$tokenPtr]['conditions'], [T_FUNCTION, T_CLOSURE]);
-
-            if (array_key_last($functionScopes) !== $stackPtr) {
-                continue;
-            }
-
-            if ($tokens[$tokenPtr]['code'] !== T_RETURN) {
-                return true;
-            }
-
-            $next = $phpcsFile->findNext(types: Tokens::EMPTY_TOKENS, start: $tokenPtr + 1, exclude: true);
-
-            if (!in_array($tokens[$next]['code'], haystack: [T_SEMICOLON, T_CLOSE_TAG], strict: true)) {
-                return true;
-            }
+        $body = $phpcsFile->getTokensAsString(start: $opener + 1, length: $closer - $opener - 1, origContent: true);
+        if (stripos($body, needle: 'return') === false && stripos($body, needle: 'yield') === false) {
+            return false;
         }
 
-        return false;
+        $parser = new ParserFactory()->createForNewestSupportedVersion();
+        $nodes = $parser->parse(code: '<?php ' . $body, errorHandler: new Collecting());
+
+        return $this->containsReturnedValue($nodes);
+    }
+
+    private function containsReturnedValue(mixed $value): bool
+    {
+        if ($value instanceof Return_) {
+            return $value->expr !== null;
+        }
+
+        if ($value instanceof Yield_ || $value instanceof YieldFrom) {
+            return true;
+        }
+
+        if ($value instanceof FunctionLike || $value instanceof ClassLike) {
+            return false;
+        }
+
+        if ($value instanceof Node) {
+            return array_any(
+                array: $value->getSubNodeNames(),
+                callback: fn (string $name): bool => $this->containsReturnedValue($value->{$name}),
+            );
+        }
+
+        return is_array($value) && array_any($value, callback: $this->containsReturnedValue(...));
     }
 
     private function getMethodName(File $phpcsFile, mixed $stackPtr): string

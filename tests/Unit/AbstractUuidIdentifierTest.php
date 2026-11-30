@@ -18,9 +18,9 @@ final class AbstractUuidIdentifierTest extends TestCase
     #[DataProvider(methodName: 'validUuidProvider')]
     public function testValidUuidIsAccepted(string $uuid): void
     {
-        $identifier = AccountIdentifier::fromString(uuid: $uuid);
+        $identifier = AccountIdentifier::fromString($uuid);
 
-        self::assertSame(expected: $uuid, actual: $identifier->toString());
+        self::assertSame($uuid, $identifier->toString());
     }
 
     #[DataProvider(methodName: 'invalidUuidProvider')]
@@ -29,7 +29,7 @@ final class AbstractUuidIdentifierTest extends TestCase
         $this->expectException(DomainException::class);
         $this->expectExceptionMessageIsOrContains(message: 'Invalid UUID identifier provided.');
 
-        AccountIdentifier::fromString(uuid: $uuid);
+        AccountIdentifier::fromString($uuid);
     }
 
     public static function validUuidProvider(): iterable

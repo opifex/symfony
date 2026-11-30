@@ -76,7 +76,14 @@ final class TrailingCommaMultilineSniff implements Sniff
         }
 
         if ($tokens[$lastContent]['line'] === $tokens[$scopeCloser]['line']) {
-            return;
+            $between = $phpcsFile->getTokensAsString(
+                start: $lastContent + 1,
+                length: $scopeCloser - $lastContent - 1,
+            );
+
+            if (strpbrk($between, characters: "\r\n") === false) {
+                return;
+            }
         }
 
         $fix = $phpcsFile->addFixableError(

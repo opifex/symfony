@@ -180,21 +180,34 @@ final class StatementUseSniff implements Sniff
                 continue;
             }
 
-            $content = (string) strtok($tokens[$pointer]['content'], token: '$');
-            $name = str_replace(search: ['(', ')', '[', ']', ' '], replace: '', subject: $content);
-
             $isDoc = in_array(
                 needle: $tokens[$pointer]['code'],
                 haystack: [T_DOC_COMMENT_STRING, T_DOC_COMMENT_WHITESPACE],
                 strict: true,
             );
+            $content = $tokens[$pointer]['content'];
+
+            if ($isDoc) {
+                $content = preg_replace(pattern: '/\$[A-Za-z_][A-Za-z0-9_]*/', replacement: '', subject: $content);
+            }
+
+            $name = str_replace(search: ['[', ']', ' '], replace: '', subject: $content);
+
+            if ($isDoc) {
+                $name = preg_replace(pattern: '/\b[A-Za-z_][A-Za-z0-9_]*\??:(?!:)/', replacement: '', subject: $name);
+            }
+
             $next = $phpcsFile->findNext(types: Tokens::EMPTY_TOKENS, start: $pointer + 1, exclude: true);
+
+            if (!$isDoc && ($tokens[$next]['code'] ?? null) === T_EQUAL) {
+                continue;
+            }
             $isFunctionCall = !$isDoc
                 && ($tokens[$next]['code'] ?? null) === T_OPEN_PARENTHESIS
                 && $tokens[$previous]['code'] !== T_NEW
                 && !isset($tokens[$pointer]['attribute_opener']);
 
-            foreach (preg_split(pattern: '/[|&,<>{}:]/', subject: $name) as $type) {
+            foreach (preg_split(pattern: '/[|&,<>{}:()]/', subject: $name) as $type) {
                 $type = ltrim($type, characters: '?');
                 $alias = strstr($type, needle: '\\', before_needle: true);
 
@@ -207,14 +220,102 @@ final class StatementUseSniff implements Sniff
                     continue;
                 }
 
-                unset($aliases['class:' . $normalized]);
+                $isClass = $isDoc || $alias !== false
+                    || $this->isClassReference($phpcsFile, $tokens, $pointer, $previous, $next);
 
-                if (!$isDoc && $alias === false && ($tokens[$next]['code'] ?? null) !== T_DOUBLE_COLON) {
-                    unset($aliases['const:' . $name]);
+                if ($isClass) {
+                    unset($aliases['class:' . $normalized]);
+
+                    continue;
                 }
+
+                unset($aliases['const:' . $name]);
             }
         }
 
         return $aliases;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $tokens
+     */
+    private function isClassReference(
+        File $phpcsFile,
+        array $tokens,
+        int $pointer,
+        int $previous,
+        int|false $next,
+    ): bool {
+        $previousCode = $tokens[$previous]['code'];
+        $nextCode = $tokens[$next]['code'] ?? null;
+        $classKeywords = [T_NEW, T_INSTANCEOF, T_EXTENDS, T_IMPLEMENTS, T_USE, T_INSTEADOF, T_NULLABLE];
+        $typeTokens = [T_TYPE_UNION, T_TYPE_INTERSECTION, T_TYPE_OPEN_PARENTHESIS, T_TYPE_CLOSE_PARENTHESIS];
+
+        if ($this->isCatchType($tokens, $pointer)) {
+            return true;
+        }
+
+        if (
+            isset($tokens[$pointer]['attribute_opener'])
+            || $nextCode === T_DOUBLE_COLON
+            || $nextCode === T_VARIABLE
+            || $nextCode === T_ELLIPSIS
+            || ($previousCode === T_CONST && $nextCode === T_STRING)
+            || in_array($previousCode, $classKeywords, strict: true)
+            || in_array($previousCode, $typeTokens, strict: true)
+            || in_array($nextCode, $typeTokens, strict: true)
+        ) {
+            return true;
+        }
+
+        if ($nextCode === T_BITWISE_AND) {
+            foreach ($tokens[$pointer]['nested_parenthesis'] ?? [] as $opener => $closer) {
+                $owner = $tokens[$opener]['parenthesis_owner'] ?? null;
+
+                if (
+                    $owner !== null
+                    && in_array($tokens[$owner]['code'], haystack: [T_FUNCTION, T_CLOSURE, T_FN], strict: true)
+                ) {
+                    foreach ($phpcsFile->getMethodParameters($owner) as $parameter) {
+                        if (
+                            $parameter['type_hint_token'] !== false
+                            && $pointer >= $parameter['type_hint_token']
+                            && $pointer <= $parameter['type_hint_end_token']
+                        ) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($previousCode === T_COLON) {
+            $beforeColon = $phpcsFile->findPrevious(types: Tokens::EMPTY_TOKENS, start: $previous - 1, exclude: true);
+            $owner = $tokens[$beforeColon]['parenthesis_owner'] ?? null;
+
+            return $owner !== null
+                && in_array($tokens[$owner]['code'], haystack: [T_FUNCTION, T_CLOSURE, T_FN, T_USE], strict: true);
+        }
+
+        if ($previousCode === T_COMMA) {
+            $headers = [T_EXTENDS, T_IMPLEMENTS, T_USE, T_OPEN_CURLY_BRACKET, T_CLOSE_CURLY_BRACKET, T_SEMICOLON];
+            $header = $phpcsFile->findPrevious($headers, start: $pointer - 1);
+
+            return $header !== false
+                && in_array($tokens[$header]['code'], haystack: [T_EXTENDS, T_IMPLEMENTS, T_USE], strict: true);
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $tokens
+     */
+    private function isCatchType(array $tokens, int $pointer): bool
+    {
+        $opener = array_key_last(array: $tokens[$pointer]['nested_parenthesis'] ?? []);
+        $owner = $tokens[$opener ?? -1]['parenthesis_owner'] ?? -1;
+
+        return ($tokens[$owner]['code'] ?? null) === T_CATCH;
     }
 }

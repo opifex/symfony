@@ -65,7 +65,7 @@ final class LineWhitespaceSniff implements Sniff
     #[Override]
     public function register(): array
     {
-        return [T_OPEN_TAG];
+        return [T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO];
     }
 
     private function endsLine(string $content): bool

@@ -31,8 +31,8 @@ final class PayPalPayloadConverterTest extends TestCase
         $payPalPayloadConverter = new PayPalPayloadConverter($this->validator);
         $remoteEvent = $payPalPayloadConverter->convert(payload: ['id' => $id, 'event_type' => $eventType]);
 
-        self::assertSame(expected: $id, actual: $remoteEvent->getId());
-        self::assertSame(expected: $expected, actual: $remoteEvent->getName());
+        self::assertSame($id, $remoteEvent->getId());
+        self::assertSame($expected, $remoteEvent->getName());
     }
 
     public function testConvertWithInvalidEventType(): void

@@ -23,9 +23,9 @@ final readonly class AccountEntityMapper
             locale: $entity->locale,
             roles: AccountRoleSet::fromStrings(...$entity->roles),
             status: $entity->status,
-            createdAt: DateTimeUtc::fromInterface(datetime: $entity->createdAt),
-            updatedAt: $entity->updatedAt !== null ? DateTimeUtc::fromInterface(datetime: $entity->updatedAt) : null,
-            deletedAt: $entity->deletedAt !== null ? DateTimeUtc::fromInterface(datetime: $entity->deletedAt) : null,
+            createdAt: DateTimeUtc::fromInterface($entity->createdAt),
+            updatedAt: $entity->updatedAt !== null ? DateTimeUtc::fromInterface($entity->updatedAt) : null,
+            deletedAt: $entity->deletedAt !== null ? DateTimeUtc::fromInterface($entity->deletedAt) : null,
             version: $entity->version,
         );
     }

@@ -46,7 +46,9 @@ final class AccountEntityRepositoryTest extends TestCase
         $account = Account::create(
             id: AccountIdentifier::fromString(uuid: '00000000-0000-6000-8000-000000000000'),
             email: EmailAddress::fromString(email: 'email@example.com'),
-            password: PasswordHash::fromString('$2y$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234'),
+            password: PasswordHash::fromString(
+                passwordHash: '$2y$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234',
+            ),
             locale: LocaleCode::EnUs,
         )->register();
         $releasedEvents = $account->releaseEvents();
@@ -57,13 +59,13 @@ final class AccountEntityRepositoryTest extends TestCase
 
         $this->accountRepository->save($account);
 
-        self::assertSame(expected: $releasedEvents, actual: $this->domainEventCollector->releaseEvents());
+        self::assertSame($releasedEvents, $this->domainEventCollector->releaseEvents());
     }
 
     public function testSaveThrowsWhenStoredVersionDiffersFromAccountVersion(): void
     {
         $account = $this->createAccount();
-        $accountEntity = $this->createAccountEntity(id: $account->id->toString(), version: 2);
+        $accountEntity = $this->createAccountEntity($account->id->toString(), version: 2);
 
         $repository = $this->createMock(type: EntityRepository::class);
         $repository->method(constraint: 'findOneBy')->willReturn($accountEntity);
@@ -78,7 +80,7 @@ final class AccountEntityRepositoryTest extends TestCase
     public function testSaveConvertsOptimisticLockExceptionToDomainException(): void
     {
         $account = $this->createAccount();
-        $accountEntity = $this->createAccountEntity(id: $account->id->toString(), version: 1);
+        $accountEntity = $this->createAccountEntity($account->id->toString(), version: 1);
 
         $repository = $this->createMock(type: EntityRepository::class);
         $repository->method(constraint: 'findOneBy')->willReturn($accountEntity);

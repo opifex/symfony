@@ -20,10 +20,10 @@ final class CorrelationIdProviderTest extends TestCase
         $correlationId = '00000000-0000-6000-8000-000000000000';
         $correlationIdProvider->setCorrelationId($correlationId);
 
-        self::assertEquals(expected: $correlationId, actual: $correlationIdProvider->getCorrelationId());
+        self::assertEquals($correlationId, $correlationIdProvider->getCorrelationId());
 
         $correlationIdProvider->reset();
 
-        self::assertNotSame(expected: $correlationId, actual: $correlationIdProvider->getCorrelationId());
+        self::assertNotSame($correlationId, $correlationIdProvider->getCorrelationId());
     }
 }

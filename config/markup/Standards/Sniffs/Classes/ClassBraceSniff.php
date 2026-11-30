@@ -109,10 +109,14 @@ final class ClassBraceSniff implements Sniff
                 $diff = $startColumn - $braceIndent;
 
                 if ($diff > 0) {
-                    $phpcsFile->fixer->addContentBefore(
-                        stackPtr: $closerLineStart,
-                        content: str_repeat(string: ' ', times: $diff),
-                    );
+                    $indent = str_repeat(string: ' ', times: $diff);
+
+                    if ($tokens[$closerLineStart]['code'] === T_OPEN_TAG) {
+                        $closerLineStart = $scopeCloser;
+                        $indent = $phpcsFile->eolChar . $indent;
+                    }
+
+                    $phpcsFile->fixer->addContentBefore($closerLineStart, $indent);
 
                     return;
                 }
