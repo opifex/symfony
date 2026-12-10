@@ -9,6 +9,7 @@ use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
 use PHP_CodeSniffer\Tokenizers\Tokenizer;
 use PHP_CodeSniffer\Util\Tokens;
+use Standards\Support\ImportSorter;
 use WeakReference;
 
 final class StatementUseSniff implements Sniff
@@ -19,6 +20,8 @@ final class StatementUseSniff implements Sniff
     private ?WeakReference $tokenizer = null;
 
     private int $lastImport = 0;
+
+    private int $sortedThrough = 0;
 
     private int $unbracketedNamespaceEnd = 0;
 
@@ -48,6 +51,11 @@ final class StatementUseSniff implements Sniff
             $this->tokenizer = WeakReference::create($phpcsFile->tokenizer);
             $this->unbracketedNamespaceEnd = 0;
             $this->scanEnd = 0;
+            $this->sortedThrough = 0;
+        }
+
+        if ($stackPtr > $this->sortedThrough) {
+            $this->sortedThrough = new ImportSorter()->process($phpcsFile, $stackPtr, $end);
         }
 
         $this->lastImport = $stackPtr;

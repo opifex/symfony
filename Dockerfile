@@ -1,4 +1,4 @@
-FROM composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer
+FROM composer/composer:2.11.4@sha256:4838f65bd8cb62ea346ae7eb9405c2f959514d532dfaad642abfb5a1ed738a6e AS composer
 # set temporary working directory
 WORKDIR /tmp
 # copy composer manifest files
@@ -6,9 +6,9 @@ COPY composer.json composer.lock ./
 # install production dependencies
 RUN composer install --ignore-platform-reqs --no-autoloader --no-dev --no-interaction --no-plugins --no-scripts
 
-FROM ghcr.io/php/pie:1.6.1-bin@sha256:2ca18ec63249ff2d8b9936afeea88ab2e9225041980c16b7ad99ce0fccb014a6 AS pie
+FROM ghcr.io/php/pie:1.6.4-bin@sha256:884a8acc7c2ead5091d93aa584d2af7f339ece214071c0abc80e0dae29093747 AS pie
 
-FROM php:8.5.13-fpm-alpine@sha256:51414d5291758fe27f58a64c7e8a078465d32cc7dcef7bda803f5b36019802e0 AS php
+FROM php:8.5.13-fpm-alpine@sha256:cb7b14ce4f380d9c3785a6a5c88fb1624026bdf6c907c5620605809cc541adc5 AS php
 # set default environment
 ENV APP_ENV=prod PYTHONDONTWRITEBYTECODE=1
 # set application working directory
@@ -20,7 +20,7 @@ RUN --mount=type=bind,from=pie,source=/pie,target=/usr/local/bin/pie \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS freetype-dev icu-dev libjpeg-turbo-dev \
         libpng-dev libpq-dev libtool libxml2-dev libxslt-dev libzip-dev linux-headers rabbitmq-c-dev zlib-dev \
     && pie install --no-cache --no-interaction --skip-enable-extension \
-        apcu/apcu:5.1.28 php-amqp/php-amqp:2.2.0 phpredis/phpredis:6.3.0 xdebug/xdebug:3.5.3 \
+        apcu/apcu:5.1.28 php-amqp/php-amqp:2.3.0 phpredis/phpredis:6.3.0 xdebug/xdebug:3.5.3 \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" gd intl pcntl pdo_pgsql xsl zip \
     && docker-php-ext-enable amqp apcu redis \
